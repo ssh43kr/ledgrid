@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://app.bitomancy.in/sitemap.xml
