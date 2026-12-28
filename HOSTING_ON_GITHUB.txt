@@ -1,0 +1,26 @@
+BITOMANCY Ledgrid: free hosting with GitHub Pages
+
+1. Unzip the package on a computer.
+2. Create a free account at github.com and verify your email.
+3. Select + at the top right, then New repository.
+4. Name it ledgrid, choose Public, and select Create repository.
+5. Choose "uploading an existing file" (or Add file, then Upload files).
+6. Drag in index.html and rules.json, then select Commit changes.
+7. Open Settings, then Pages.
+8. Under Build and deployment, choose "Deploy from a branch".
+9. Choose branch main and folder / (root), then Save.
+10. Wait a few minutes, refresh the Pages screen, and open the address shown:
+    https://YOUR-USERNAME.github.io/ledgrid/
+
+Update later: upload the new index.html to the same repository and commit.
+
+Optional domain (you must own bitomancy.in):
+a. In Settings, Pages, enter app.bitomancy.in as the custom domain and Save.
+b. At your domain provider add a CNAME record: name app, value YOUR-USERNAME.github.io
+c. When the check passes, turn on Enforce HTTPS.
+
+Note: GitHub Pages is not for running a commercial online service. The code in a public repository is visible to everyone. Never upload backups or client files.
+
+Yearly rule update: after a CA confirms new rates, edit rules.json and upload it. Example:
+{"version":"2027-04","years":{"2028-29":{"cess":4,"nstd":75000}}}
+The key is the assessment year (tax year 2027-28 is 2028-29). Include only values from the app's tax rules panel.
