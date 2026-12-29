@@ -7,5 +7,6 @@ tbody tr:hover td{background:rgba(15,139,141,.08)}
 #flow{width:min(620px,calc(100vw - 24px));max-height:88vh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:6px solid #f2a93b;border-radius:12px;padding:20px}#flow::backdrop{background:rgba(10,15,30,.6)}
 #flow .steps{display:flex;gap:4px;list-style:none;padding:0;margin:0}#flow .steps li{flex:1;border-bottom:4px solid var(--line)}#flow .steps li[aria-current]{border-color:var(--acc)}#flow .steps button{background:none;border:0;color:inherit;font:600 13px system-ui;padding:6px 0;cursor:pointer}
 #flow ul{list-style:none;padding:0}#flow li{margin:4px 0}#fw_drop{border:2px dashed var(--acc);border-radius:10px;padding:18px}
-#ins{width:min(680px,calc(100vw - 24px));max-height:88vh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:6px solid var(--acc);border-radius:12px;padding:20px}#ins::backdrop{background:rgba(10,15,30,.6)}
+#au,#ins{width:min(680px,calc(100vw - 24px));max-height:88vh;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:6px solid var(--acc);border-radius:12px;padding:20px}#au::backdrop,#ins::backdrop{background:rgba(10,15,30,.6)}
 .bar{display:grid;grid-template-columns:70px 1fr;gap:2px 10px;margin:8px 0}.bar i{display:block;height:8px;background:var(--acc);margin:2px 0}.bar i.x{background:#f2a93b}.bar small{grid-column:2;color:var(--mut)}
+#cloud{width:min(440px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px}
