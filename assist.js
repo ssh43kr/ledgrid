@@ -26,13 +26,14 @@ function draw(){
  if(page==="itax"&&db.itp&&db.itp.length)put("bm_cmp",1);
  box.hidden=!!document.getElementById("site");
  const s=steps(),n=s.filter(x=>x[1]).length,next=s.find(x=>!x[1]),closed=get(HIDE)==="1";
- const html=`<button data-f class="btn">Upload files step by step</button><br><a href="billing.html">Billing</a> · <a href="compliance.html">Due dates</a><br><button data-d>Save to a file on my computer</button><br><small>${esc(window.saveStatus||"")}</small><br>${MOD==="gst"?"<button data-i>Open insights</button><br><button data-a>Automation and CA alerts</button><br>":""}`+`<button data-t><b>${next?`Next: ${next[0]}`:"Setup complete"}</b> (${n} of ${s.length}) ${closed?"▸":"▾"}</button>`+(closed?"":`<progress max="${s.length}" value="${n}" style="width:100%"></progress><ol>${s.map(x=>`<li><button data-p="${x[2]}" class="${x[1]?"done":""}">${x[0]}</button></li>`).join("")}</ol><button data-b>Download backup now</button>${snap?`<br><button data-s>Download safety copy from ${snap.day}</button>`:""}`);
+ const html=`<button data-o class="btn">Bill Desk: bulk scan and Tally</button><br><button data-f class="btn">Upload files step by step</button><br><a href="billing.html">Billing</a> · <a href="compliance.html">Due dates</a><br><button data-d>Save to a file on my computer</button><br><small>${esc(window.saveStatus||"")}</small><br>${MOD==="gst"?"<button data-i>Open insights</button><br><button data-a>Automation and CA alerts</button><br>":""}`+`<button data-t><b>${next?`Next: ${next[0]}`:"Setup complete"}</b> (${n} of ${s.length}) ${closed?"▸":"▾"}</button>`+(closed?"":`<progress max="${s.length}" value="${n}" style="width:100%"></progress><ol>${s.map(x=>`<li><button data-p="${x[2]}" class="${x[1]?"done":""}">${x[0]}</button></li>`).join("")}</ol><button data-b>Download backup now</button>${snap?`<br><button data-s>Download safety copy from ${snap.day}</button>`:""}`);
  if(html!==last)box.innerHTML=last=html;
 }
 const file=(d,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:"application/json"}));a.download=name;a.click()};
 box.onclick=e=>{const b=e.target.closest("button");if(!b)return;
  if("f" in b.dataset)openFlow();
  else if("d" in b.dataset)saveNow();
+ else if("o" in b.dataset)openBills();
  else if("i" in b.dataset)openInsights();
  else if("a" in b.dataset)openAuto();
  else if(b.dataset.p)go(b.dataset.p);
