@@ -8,17 +8,37 @@ function fixGstin(raw){const num={O:"0",D:"0",I:"1",L:"1",Z:"2",S:"5",B:"8",G:"6
 function parse(text){
  const lines=text.split("\n").map(x=>x.trim()).filter(Boolean),up=text.toUpperCase(),own=(co().gstin||"").toUpperCase();
  const found=(up.match(/\b[0-9OILZSB]{2}[A-Z0-9]{13}\b/g)||[]).map(x=>gstinOk(x)?x:fixGstin(x)).filter(x=>x&&x!==own);
- const amounts=l=>(l.replace(/\d+(\.\d+)?\s*%/g,"").match(/\d[\d,]*(\.\d{1,2})?/g)||[]).map(x=>+x.replace(/,/g,""));
+ const amounts=l=>(l.replace(/(\d) (\d{2})\s*$/,"$1.$2").replace(/\d+(\.\d+)?\s*%/g,"").match(/\d[\d,]*(\.\d{1,2})?/g)||[]).map(x=>+x.replace(/,/g,""));
  const pick=(re,not)=>{let v=0;lines.forEach(l=>{if(re.test(l)&&!(not&&not.test(l))){const a=amounts(l);if(a.length)v=a[a.length-1]}});return v};
- const cgst=pick(/CGST/i),sgst=pick(/SGST|UTGST/i),igst=pick(/IGST/i);
+ let cgst=pick(/C\s?GS[T7I]/i),sgst=pick(/[S5]\s?GS[T7I]|UTGS[T7]/i),igst=pick(/\b[I1l|]\s?GS[T7]/i);
  const total=pick(/grand\s*total|total\s*amount|invoice\s*(total|value)|net\s*(amount|payable)|amount\s*payable/i,/words/i)||pick(/\btotal\b/i,/sub|tax|qty|words/i);
  const taxable=pick(/taxable|sub\s*-?\s*total/i)||(total?r(total-cgst-sgst-igst):0);
  const dm=text.match(/\b(\d{1,2})[-\/. ]([A-Za-z]{3}|\d{1,2})[-\/. ,]+(\d{4}|\d{2})\b/);let date="";
  if(dm){const m=+dm[2]||"janfebmaraprmayjunjulaugsepoctnovdec".indexOf(dm[2].toLowerCase())/3+1;if(m>=1&&m<=12&&+dm[1]<=31)date=`${dm[3].length<4?"20"+dm[3]:dm[3]}-${String(m).padStart(2,"0")}-${dm[1].padStart(2,"0")}`}
  const no=(text.match(/(?:invoice|bill|inv)\s*(?:no|number|#)\s*[.:#-]*\s*([A-Z0-9][A-Z0-9\/-]*)/i)||[])[1]||"";
- const name=lines.find(l=>/[A-Za-z]{3}/.test(l)&&!/invoice|gstin|original|bill of|cash memo/i.test(l))||"";
+  if(cgst&&!sgst&&!igst)sgst=cgst;else if(sgst&&!cgst&&!igst)cgst=sgst;
+ // If the tax lines were not read, the difference between total and taxable is the GST
+ const diff=r(total-taxable);if(!cgst&&!sgst&&!igst&&taxable>0&&diff>1&&diff<=taxable*.41){const st=(found[0]||"").slice(0,2),mine=own.slice(0,2)||(/[S5]\s?GS[T7]/i.test(up)?st:"");if(st&&mine&&st!==mine)igst=diff;else{cgst=r(diff/2);sgst=r(diff-cgst)}}
+ // Supplier name: company suffix, "For ..." signature, trade word, website, then the first plain heading. Never the buyer block
+ const buyer=lines.findIndex(l=>/^\W*(to\b|bill(ed)? to|buyer|m\/s)/i.test(l)),mine=(co().name||"").toLowerCase();
+ const seller=lines.filter((l,i)=>(buyer<0||i<buyer||i>buyer+5||/^\W*for\b/i.test(l))&&!(mine&&l.toLowerCase().includes(mine)));
+ const grab=re=>{for(const l of seller){const m=l.match(re);if(m)return m[1]}return""};
+ const plain=seller.find((l,i)=>(buyer<0||i<buyer)&&/[A-Za-z]{3}/.test(l)&&!/@|%|\d{3}|state|code|gstin|invoice|bill|original|www|http|address|regd|registered|date|tax|place|cin\b|pan\b/i.test(l))||"";
+ const site=(text.match(/www\s*\.\s*(?!gst)([a-z0-9-]{3,})\s*\./i)||[])[1];
+ const name=(grab(/((?:[A-Z&][A-Za-z0-9&.'()-]*[ \t]+){1,6}(?:PRIVATE LIMITED|Private Limited|PVT\.? ?LTD\.?|Pvt\.? ?Ltd\.?|LIMITED|Limited|LTD\.?|Ltd\.?|LLP))/)||grab(/^\W*[Ff]or[,: ]+((?!the\b)[A-Z][A-Za-z0-9&.' -]{3,40})/)||grab(/^([A-Z][A-Za-z&.' ]*(?:Traders|TRADERS|Enterprises|ENTERPRISES|Stores|STORES|Agency|AGENCY|Agencies|Courier|COURIER|Express|EXPRESS|Industries|INDUSTRIES|Motors|MOTORS|Services|SERVICES))\b/)||(site?site.toUpperCase():"")||plain).replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.)]+$/g,"").replace(/^for[,: ]+/i,"");
  return{gstin:found[0]||"",no,date,taxable,cgst,sgst,igst,total,name}}
-window.parseBill=parse;
+// Keep the app's own reader and add to it: the voucher and purchase pages need tax, rate, state and ledger
+const base=window.parseBill;
+window.parseBill=text=>{const a=base(text),b=parse(text),out={...a};
+ ["gstin","no","date","taxable","total"].forEach(k=>{if(b[k])out[k]=b[k]});
+ const tax=r(b.cgst+b.sgst+b.igst);if(tax>0)out.tax=tax;
+ if(out.tax&&out.taxable){const p=out.tax/out.taxable*100,near=[5,12,18,28,40].find(x=>Math.abs(x-p)<.4);if(near)out.rate=near}
+ const known=creditors().find(l=>out.gstin&&l.gstin===out.gstin);if(known){out.ledger=known.id;out.name=known.name}else if(b.name)out.name=b.name;else delete out.name;
+ return out};
+window.saveScanSupplier=()=>{const n=document.getElementById("sc_name").value.trim(),g=sc.res.gstin||"";if(!n){alert("Type the supplier name first.");return}
+ const l=led(n,"Sundry Creditors",gstinOk(g)?g:"");if(l.group!=="Sundry Creditors"){alert("A ledger with this name exists in another group.");return}
+ sc.res.name=l.name;sc.res.ledger=l.id;if(sc.tgt==="pur"&&pur)pur.party=l.id;else if(vd&&vd.lines.length>=2)vd.lines[1].l=l.id;save();render()};
+window.billFromScan=()=>{const b=parse(sc.txt),m=creditors().find(l=>b.gstin&&l.gstin===b.gstin)||creditors().find(l=>l.id===sc.res?.ledger);if(sc.res?.name)b.name=sc.res.name;rows.push({...b,party:m?.id||"",file:"Scanned bill",url:sc.img,conf:sc.conf||0,text:sc.txt});openBills()};
 let ocr;
 async function engine(){await loadJS("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");return ocr||(ocr=await Tesseract.createWorker("eng"))}
 // Enlarge, make grey and stretch contrast; binary=true also turns it black and white
@@ -27,6 +47,7 @@ function prep(img,binary){const k=Math.min(3,Math.max(1,2200/img.width)),c=docum
  let mean=0;for(let i=0;i<p.length;i+=4)mean+=p[i]=.3*p[i]+.59*p[i+1]+.11*p[i+2];mean/=p.length/4;
  for(let i=0;i<p.length;i+=4){const v=binary?(p[i]>mean*.82?255:0):Math.max(0,Math.min(255,(p[i]-128)*1.3+128));p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0);return c}
 async function read(img){const w=await engine();let a=(await w.recognize(prep(img))).data;if(a.confidence<75){const b=(await w.recognize(prep(img,true))).data;if(b.confidence>a.confidence)a=b}return a}
+window.ocrImage=async(src,tag)=>{sc.busy=tag+"…";const e=document.getElementById("sc_st");if(e)e.textContent=sc.busy;const a=await read(await createImageBitmap(src));sc.conf=Math.round(a.confidence);return a.text};
 async function extract(file){
  if(!/pdf$/i.test(file.name)){const img=await createImageBitmap(file),a=await read(img);return[{text:a.text,conf:a.confidence}]}
  await loadJS(PDF+"pdf.min.js");pdfjsLib.GlobalWorkerOptions.workerSrc=PDF+"pdf.worker.min.js";
@@ -58,13 +79,22 @@ function tally(kind){const vs=V().filter(v=>v.ref),by=Object.fromEntries(L().map
  const body=kind==="ledgers"?used.map(l=>msg(`<LEDGER NAME="${xe(l.name)}" ACTION="Create"><NAME>${xe(l.name)}</NAME><PARENT>${xe(l.group)}</PARENT>${l.gstin?`<PARTYGSTIN>${xe(l.gstin)}</PARTYGSTIN>`:""}</LEDGER>`)):
   vs.map(v=>msg(`<VOUCHER VCHTYPE="Purchase" ACTION="Create" OBJVIEW="Accounting Voucher View"><DATE>${v.date.replace(/-/g,"")}</DATE><VOUCHERTYPENAME>Purchase</VOUCHERTYPENAME><REFERENCE>${xe(v.ref)}</REFERENCE><PARTYLEDGERNAME>${xe(by[v.lines.at(-1).l].name)}</PARTYLEDGERNAME><NARRATION>${xe(v.narr)}</NARRATION>${v.lines.map(x=>`<ALLLEDGERENTRIES.LIST><LEDGERNAME>${xe(by[x.l].name)}</LEDGERNAME><ISDEEMEDPOSITIVE>${x.dr?"Yes":"No"}</ISDEEMEDPOSITIVE><AMOUNT>${x.dr?-x.dr:x.cr}</AMOUNT></ALLLEDGERENTRIES.LIST>`).join("")}</VOUCHER>`));
  dl(`tally-bill-${kind}.xml`,`<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>${kind==="ledgers"?"All Masters":"Vouchers"}</REPORTNAME></REQUESTDESC><REQUESTDATA>${body.join("")}</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`,"text/xml")}
+async function suppliers(file){try{await loadJS("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+  const wb=XLSX.read(await file.arrayBuffer()),a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+  const h=a.findIndex(x=>x.some(c=>/gstin|gst ?(no|number)/i.test(c))),head=(a[h]||[]).map(String),g=head.findIndex(c=>/gstin|gst ?(no|number)/i.test(c)),n=head.findIndex((c,i)=>i!==g&&/name|supplier|party|ledger|particular/i.test(c));
+  if(h<0||n<0)throw 0;let ok=0,skip=0;
+  a.slice(h+1).forEach(x=>{const name=String(x[n]).trim(),id=String(x[g]).trim().toUpperCase();if(!name||!gstinOk(id)){if(name)skip++;return}
+   const l=led(name,"Sundry Creditors",id);l.group==="Sundry Creditors"&&l.gstin===id?ok++:skip++});
+  rows.filter(b=>!b.done&&!b.error&&!b.party).forEach(b=>b.party=creditors().find(l=>b.gstin&&l.gstin===b.gstin)?.id||"");
+  save();render();busy="";draw();alert(`${ok} suppliers ready. ${skip} rows skipped (bad GSTIN or name already used differently).`)}
+ catch(e){alert("Could not read the list. It needs a heading row with Name and GSTIN columns.")}}
 const d=document.createElement("dialog");d.id="bd";d.setAttribute("aria-label","Bill Desk");document.body.appendChild(d);
 function card(b,i){if(b.error)return`<fieldset><legend>${esc(b.file)}</legend><p>${b.error}</p></fieldset>`;const p=problems(b),inp=(k,t,type="number")=>`<label>${t}<input type="${type}" step="0.01" data-i="${i}" data-k="${k}" value="${esc(String(b[k]))}" ${b.done?"disabled":""}></label>`;
- return`<fieldset><legend>${esc(b.file)} · read confidence ${b.conf}%</legend><p><b>${b.done?"✓ Posted":p.length?"Check: "+p.join(", "):"✓ Ready to post"}</b> · <a href="${b.url}" target="_blank">View bill</a></p><div class="bdg"><label>Supplier<select data-i="${i}" data-k="party"><option value="">Select supplier</option>${creditors().map(l=>`<option value="${l.id}" ${l.id===b.party?"selected":""}>${esc(l.name)}</option>`).join("")}</select></label>${b.done?"":`<button data-new="${i}">+ New supplier</button>`}${inp("no","Invoice no","text")}${inp("date","Date","date")}${inp("taxable","Taxable")}${inp("cgst","CGST")}${inp("sgst","SGST")}${inp("igst","IGST")}${inp("total","Total")}</div><details><summary>Text read from bill</summary><pre>${esc(b.text)}</pre></details></fieldset>`}
+ return`<fieldset><legend>${esc(b.file)} ${b.conf?"· read confidence "+b.conf+"%":""}</legend><p><b>${b.done?"✓ Posted":p.length?"Check: "+p.join(", "):"✓ Ready to post"}</b> · <a href="${b.url}" target="_blank">View bill</a></p><div class="bdg"><label>Supplier<select data-i="${i}" data-k="party"><option value="">Select supplier</option>${creditors().map(l=>`<option value="${l.id}" ${l.id===b.party?"selected":""}>${esc(l.name)}</option>`).join("")}</select></label>${b.done?"":`<button data-new="${i}">+ New supplier</button>`}${inp("no","Invoice no","text")}${inp("date","Date","date")}${inp("taxable","Taxable")}${inp("cgst","CGST")}${inp("sgst","SGST")}${inp("igst","IGST")}${inp("total","Total")}</div><details><summary>Text read from bill</summary><pre>${esc(b.text)}</pre></details></fieldset>`}
 function draw(){const ready=rows.filter(b=>!b.done&&!b.error&&!problems(b).length).length;
- d.innerHTML=`<h2>Bill Desk: ${esc(co().name)}</h2><p><label>Upload purchase bills (select many) <input type="file" id="bd_f" multiple accept="image/*,.pdf" ${busy?"disabled":""}></label></p><p role="status">${busy||"One bill per photo or PDF page. Compare every bill with the original before posting."}</p>${rows.map(card).join("")}
+ d.innerHTML=`<h2>Bill Desk: ${esc(co().name)}</h2><p><label>Upload purchase bills (select many) <input type="file" id="bd_f" multiple accept="image/*,.pdf" ${busy?"disabled":""}></label></p><p><label>Supplier list, once (Excel or CSV with Name and GSTIN columns) <input type="file" id="bd_s" accept=".xlsx,.xls,.csv"></label></p><p role="status">${busy||"One bill per photo or PDF page. Compare every bill with the original before posting."}</p>${rows.map(card).join("")}
  <p><button class="btn" data-post ${ready&&!busy?"":"disabled"}>Post ${ready} ready bills</button> ${V().some(v=>v.ref)?'<button class="btn alt" data-t="ledgers">1. Tally ledgers XML</button> <button class="btn alt" data-t="vouchers">2. Tally vouchers XML</button> ':""}<button class="btn alt" data-x>Close</button></p>`}
-d.onchange=e=>{const t=e.target;if(t.id==="bd_f")return upload([...t.files]);const b=rows[t.dataset.i];if(!b)return;b[t.dataset.k]=t.type==="number"?+t.value:t.value;draw()};
+d.onchange=e=>{const t=e.target;if(t.id==="bd_f")return upload([...t.files]);if(t.id==="bd_s")return t.files[0]&&suppliers(t.files[0]);const b=rows[t.dataset.i];if(!b)return;b[t.dataset.k]=t.type==="number"?+t.value:t.value;draw()};
 d.onclick=e=>{const t=e.target.dataset;if("x" in t)d.close();else if("post" in t)post();else if(t.t)tally(t.t);else if("new" in t){const b=rows[t.new],l=newSupplier(b.name,b.gstin);if(l){b.party=l.id;draw()}}};
 window.openBills=()=>{if(!co())return openFlow();draw();d.showModal()};
 })();

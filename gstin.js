@@ -1,1 +1,1 @@
-window.gstinOk=g=>{const C="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";if(!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g))return false;let s=0;for(let i=0;i<14;i++){const p=C.indexOf(g[i])*(i%2+1);s+=Math.floor(p/36)+p%36}return C[(36-s%36)%36]===g[14]};
+window.gstinOk=g=>{const C="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";if(!/^\d{2}([A-Z]{5}\d{4}[A-Z][1-9A-Z]Z|[A-Z]{4}\d{5}[A-Z][1-9A-Z]D)[0-9A-Z]$/.test(g))return false;let s=0;for(let i=0;i<14;i++){const p=C.indexOf(g[i])*(i%2+1);s+=Math.floor(p/36)+p%36}return C[(36-s%36)%36]===g[14]};

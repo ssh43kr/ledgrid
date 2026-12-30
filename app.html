@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
-<meta name="description" content="Free online bookkeeping for India: GST invoices, GSTR working papers, trial balance and income tax estimates. No login; data stays in your browser."><link rel="canonical" href="https://app.bitomancy.in/app.html"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="Free online bookkeeping for India: GST invoices, GSTR working papers, trial balance and income tax estimates. No login; data stays in your browser."><link rel="canonical" href="https://ssh43kr.github.io/ledgrid/app.html"><link rel="apple-touch-icon" href="icon-192.png">
 <title>BITOMANCY CA Suite</title>
 <style>
 :root{--bg:#f4f6f8;--card:#fff;--ink:#14213d;--mut:#5b6678;--line:#dde2ea;--side:#14213d;--acc:#0f8b8d;--bad:#b42318;--ok:#1a7f4b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -114,7 +114,7 @@ function render(){applyTheme();nav();document.getElementById("main").innerHTML=v
 /* ---- Extension: smart features ---- */
 db.tds=db.tds||[];db.done=db.done||{};
 let pur=null,rcIn="",rcRows=null,tol=1,it={sal:0,bus:0,hp:0,oth:0,c80:0,d80:0,o80:0},tdf={sec:0,amt:0,party:"",pan:true,date:today()},bk={led:"",txt:"",out:null};
-const GSTIN_RE=/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,nz=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,"");
+const GSTIN_RE=/^\d{2}([A-Z]{5}\d{4}[A-Z][1-9A-Z]Z|[A-Z]{4}\d{5}[A-Z][1-9A-Z]D)[0-9A-Z]$/,nz=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,"");
 const gtot=a=>{let tx=0,tax=0;a.forEach(x=>{const m=x.q*x.r;tx+=m;tax+=m*x.g/100});return{tx:r2(tx),tax:r2(tax)}};
 const TDS=[["194C – Contractor (individual/HUF)",1],["194C – Contractor (others)",2],["194J – Professional fees",10],["194J – Technical services",2],["194H – Commission",2],["194I(a) – Rent, plant/machinery",2],["194I(b) – Rent, land/building",10],["194Q – Purchase of goods",.1],["194A – Interest (non-bank)",10]];
 const slab=(x,s)=>{let t=0,p=0;for(const[l,r]of s){if(x>p)t+=(Math.min(x,l)-p)*r;p=l}return t};
@@ -390,7 +390,7 @@ function scanCard(tgt){const r=sc.tgt===tgt?sc.res:null,fld=(k,l,fmt)=>`<tr><td>
  <div class="row"><label>Image or PDF<input type="file" accept="image/*,application/pdf" onchange="scanFile(this.files[0],'${tgt}');this.value=''"></label><label>Or take a photo<input type="file" accept="image/*" capture="environment" onchange="scanFile(this.files[0],'${tgt}');this.value=''"></label></div>
  ${sc.tgt===tgt&&sc.busy?`<p id="sc_st" class="ok">${esc(sc.busy)}</p>`:""}${sc.tgt===tgt&&sc.err?`<p class="bad">${esc(sc.err)}</p>`:""}
  ${sc.tgt===tgt&&sc.img?`<img src="${sc.img}" alt="Scanned bill" style="max-height:140px;border:1px solid var(--line);border-radius:6px;margin:4px 0">`:""}
- ${r?`<p class="ok"><b>Filled from scan. Please verify:</b></p><div class="scroll"><table><tbody>${fld("name","Party name read")}${fld("gstin","Supplier GSTIN")}${fld("no","Invoice no.")}${fld("date","Date")}${fld("taxable","Taxable value",f)}${fld("tax","GST amount",f)}${fld("total","Total",f)}${fld("rate","GST rate %")}${fld("ledger","Matched ledger",id=>(db.ledgers.find(l=>l.id===id)||{}).name)}</tbody></table></div>`:""}
+ ${r?`<p class="ok"><b>Filled from scan. Please verify:</b></p><p><button class="btn" onclick="billFromScan()">Post as GST purchase (add supplier, claim input credit)</button></p><div class="scroll"><table><tbody><tr><td>Supplier name</td><td><input id="sc_name" aria-label="Supplier name" placeholder="Type the name" value="${esc(r.name||"")}"> <button class="btn alt" onclick="saveScanSupplier()">Save supplier</button></td></tr>${fld("gstin","Supplier GSTIN")}${fld("no","Invoice no.")}${fld("date","Date")}${fld("taxable","Taxable value",f)}${fld("tax","GST amount",f)}${fld("total","Total",f)}${fld("rate","GST rate %")}${fld("ledger","Matched ledger",id=>(db.ledgers.find(l=>l.id===id)||{}).name)}</tbody></table></div>`:""}
  ${sc.tgt===tgt&&sc.txt?`<details><summary>Recognised text (edit and re-read if needed)</summary><textarea id="sc_tx" rows="6" style="width:100%">${esc(sc.txt)}</textarea><div class="row"><button class="btn alt" onclick="rescan()">Re-read fields from this text</button></div></details>`:""}</div>`}
 const _vP=views.purchase,_vV=views.voucher;
 views.purchase=()=>{const h=_vP();return co()?h.replace("</h2>","</h2>"+scanCard("pur")):h};
@@ -470,7 +470,9 @@ function siInv(o){const m=r2((o.tx||0)+(o.tax||0)-(o.total||0));let c=1;const wh
  if(Math.abs(m)>1.5){c-=.25;why.push("amounts don't add up")}if(o.scan)c-=.05;
  return{...o,d:o.d||today(),party:o.party||"Unknown Party",conf:Math.max(.1,r2(c)),why:why.join(", "),inc:true,k:"inv|"+o.kind+"|"+nz(o.gstin||o.party)+"|"+nz(o.no||(o.d+o.total))}}
 function siMarkDup(r){r.dup=V().some(v=>v.apk===r.k||(r.kind==="purchase"&&v.pur&&nz(v.pur.n)===nz(r.no)&&nz(r.no)&&nz(v.pur.g)===nz(r.gstin)))||si.rows.some(x=>x!==r&&x.k===r.k);return r}
-function siTable(aoa,name){const out=[];let h=-1,mp={},best=1;
+function siTable(aoa,name){const hd=(aoa[0]||[]).map(String),want=["Document no","Date","Customer name","Customer GSTIN / ID","CGST","SGST","IGST","Total taxable value","Document value"],at=want.map(w=>hd.indexOf(w));
+ if(at.every(i=>i>=0))aoa=[["Invoice no","Date","Customer","GSTIN","CGST","SGST","IGST","Taxable","Invoice value"],...aoa.slice(1).map(r=>at.map(i=>r[i]))];
+ const out=[];let h=-1,mp={},best=1;
  for(let i=0;i<Math.min(12,aoa.length);i++){const m=siMap(aoa[i].map(x=>String(x??"")));const n=Object.keys(m).length;if(n>best){best=n;h=i;mp=m}}
  const txt=(name+" "+(aoa[h]||[]).join(" ")).toLowerCase(),has=k=>mp[k]!==undefined;let type="";
  if(h>=0){const bank=has("debit")||has("credit")||(has("amount")&&has("date")&&has("desc")&&!has("gstin")&&!has("no"));
